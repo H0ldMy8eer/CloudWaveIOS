@@ -1,0 +1,16 @@
+#include "Base.xcconfig"
+#include? "Secrets.xcconfig"
+
+// Бекенд на этом маке в локальной сети. Симулятор ходит на localhost
+// (см. AppConfig.baseURL), устройство — на LAN-адрес ниже.
+API_HOST = 192.168.0.180:8080
+API_BASE_URL = http$(URL_SEP)$(API_HOST)
+
+PRODUCT_BUNDLE_IDENTIFIER = com.cloudwave.ios.debug
+PRODUCT_NAME = CloudWave
+
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
+SWIFT_OPTIMIZATION_LEVEL = -Onone
+GCC_OPTIMIZATION_LEVEL = 0
+ONLY_ACTIVE_ARCH = YES
+ENABLE_TESTABILITY = YES

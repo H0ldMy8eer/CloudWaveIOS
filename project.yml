@@ -1,0 +1,91 @@
+name: CloudWave
+options:
+  bundleIdPrefix: com.cloudwave
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: false
+  groupSortPosition: top
+
+configs:
+  Debug: debug
+  Release: release
+
+settings:
+  base:
+    # Swift 6 со строгой конкурентностью. Изоляция расставлена явно (@MainActor
+    # на моделях представления, actor на кэшах) — без вывода по умолчанию,
+    # чтобы поведение совпадало с тем, что проверяется локально.
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+
+targets:
+  CloudWave:
+    type: application
+    platform: iOS
+    sources:
+      - path: CloudWave
+        excludes:
+          - "**/.DS_Store"
+    configFiles:
+      Debug: Config/Debug.xcconfig
+      Release: Config/Release.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cloudwave.ios
+        PRODUCT_NAME: CloudWave
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: CloudWave/Resources/Info.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: NO
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_PREVIEWS: YES
+
+  CloudWaveTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - CloudWaveTests
+    dependencies:
+      - target: CloudWave
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cloudwave.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+  CloudWaveUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - CloudWaveUITests
+    dependencies:
+      - target: CloudWave
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cloudwave.ios.uitests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  CloudWave:
+    build:
+      targets:
+        CloudWave: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - CloudWaveTests
+        - CloudWaveUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

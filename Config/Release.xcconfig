@@ -1,0 +1,16 @@
+#include "Base.xcconfig"
+#include? "Secrets.xcconfig"
+
+// Прод-сервер. Заменить на реальный домен после деплоя (см. CloudWave/docs/DEPLOY.md).
+// Обязательно HTTPS: без него App Transport Security заблокирует запросы.
+API_HOST = cloudwave.example.com
+API_BASE_URL = https$(URL_SEP)$(API_HOST)
+
+PRODUCT_BUNDLE_IDENTIFIER = com.cloudwave.ios
+PRODUCT_NAME = CloudWave
+
+SWIFT_OPTIMIZATION_LEVEL = -O
+SWIFT_COMPILATION_MODE = wholemodule
+ONLY_ACTIVE_ARCH = NO
+ENABLE_TESTABILITY = NO
+VALIDATE_PRODUCT = YES

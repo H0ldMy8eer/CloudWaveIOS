@@ -1,0 +1,18 @@
+// Общие настройки сборки для всех конфигураций.
+// ВАЖНО: в xcconfig две косые подряд — это комментарий, поэтому URL собирается
+// из частей через переменную SLASH.
+
+SLASH = /
+URL_SEP = :$(SLASH)$(SLASH)
+
+IPHONEOS_DEPLOYMENT_TARGET = 26.0
+SWIFT_VERSION = 6.0
+TARGETED_DEVICE_FAMILY = 1
+
+CODE_SIGN_STYLE = Automatic
+// Подставится автоматически при первом открытии в Xcode.
+DEVELOPMENT_TEAM =
+
+ENABLE_BITCODE = NO
+CLANG_ENABLE_MODULES = YES
+SWIFT_EMIT_LOC_STRINGS = YES
