@@ -8,6 +8,8 @@ enum TabSelection: Hashable {
 /// аксессуаре и полноэкранный плеер, раскрывающийся зумом из мини-плеера.
 struct MainShell: View {
 
+    @Environment(PlayerEngine.self) private var player
+
     @State private var selection: TabSelection = .home
     @State private var isPlayerPresented = false
     @Namespace private var playerNamespace
@@ -42,6 +44,19 @@ struct MainShell: View {
         .fullScreenCover(isPresented: $isPlayerPresented) {
             FullPlayerView()
                 .navigationTransition(.zoom(sourceID: PlayerTransition.id, in: playerNamespace))
+        }
+        // Ошибку воспроизведения обязательно показывать: молча замолчавший
+        // плеер выглядит как поломка приложения без единой подсказки.
+        .alert(
+            String(localized: "Не удалось воспроизвести"),
+            isPresented: Binding(
+                get: { player.failureMessage != nil },
+                set: { if !$0 { player.dismissFailure() } }
+            )
+        ) {
+            Button(String(localized: "Понятно"), role: .cancel) { player.dismissFailure() }
+        } message: {
+            Text(player.failureMessage ?? "")
         }
     }
 }

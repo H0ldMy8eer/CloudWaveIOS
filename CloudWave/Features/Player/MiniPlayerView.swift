@@ -32,20 +32,19 @@ struct MiniPlayerView: View {
                 .frame(width: Layout.miniPlayerArtwork, height: Layout.miniPlayerArtwork)
                 .matchedTransitionSource(id: PlayerTransition.id, in: namespace)
 
-            // В свёрнутом состоянии места мало, но название всё равно нужно:
-            // без него капсула выглядит пустой. Убираем только исполнителя.
-            VStack(alignment: .leading, spacing: 1) {
+            // Название и исполнитель видны в обоих состояниях — как в Apple Music.
+            // В свёрнутом просто мельче шрифт, чтобы обе строки поместились.
+            VStack(alignment: .leading, spacing: 0) {
                 Text(track.title)
-                    .font(.subheadline.weight(.medium))
+                    .font(isInline ? .caption.weight(.medium) : .subheadline.weight(.medium))
                     .lineLimit(1)
                     .truncationMode(.tail)
 
-                if !isInline {
-                    Text(track.artist)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
+                Text(track.artist)
+                    .font(isInline ? .caption2 : .caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

@@ -2,18 +2,21 @@ import AVKit
 import MediaPlayer
 import SwiftUI
 
-/// Полноэкранный плеер: фон из цветов обложки, пружинная обложка, стеклянный
-/// транспорт. Стекло здесь варианта `.clear` — оно лежит поверх изображения,
-/// а не поверх обычного контента.
+/// Полноэкранный плеер.
+///
+/// Раскладка повторяет пропорции Apple Music: крупная обложка занимает верхние
+/// две пятых экрана, ниже — название с кнопками справа, полоса перемотки,
+/// транспорт, громкость и ряд дополнительных действий.
 struct FullPlayerView: View {
 
+    @Environment(AppEnvironment.self) private var app
     @Environment(PlayerEngine.self) private var player
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var palette = ArtworkPalette.fallback
     @State private var isQueuePresented = false
-    @Namespace private var transportNamespace
+    @State private var isPlaylistPickerPresented = false
 
     private var track: Track? { player.currentTrack }
 
@@ -21,17 +24,28 @@ struct FullPlayerView: View {
         ZStack {
             PlayerBackdrop(palette: palette)
 
-            VStack(spacing: Spacing.xl) {
+            VStack(spacing: 0) {
                 grabber
+                    .padding(.top, Spacing.m)
+
+                Spacer(minLength: Spacing.l)
+
                 artwork
-                titles
-                scrubber
-                transport
-                volume
-                bottomRow
+
+                Spacer(minLength: Spacing.xxl)
+
+                VStack(spacing: Spacing.xl) {
+                    titleRow
+                    scrubber
+                    transport
+                    volume
+                    bottomRow
+                }
+
+                Spacer(minLength: Spacing.l)
             }
-            .padding(.horizontal, Spacing.xxl)
-            .padding(.bottom, Spacing.xl)
+            .padding(.horizontal, 28)
+            .padding(.bottom, Spacing.l)
         }
         .preferredColorScheme(.dark)
         .task(id: track?.id) {
@@ -43,7 +57,12 @@ struct FullPlayerView: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
-        // Свайп вниз закрывает плеер.
+        .sheet(isPresented: $isPlaylistPickerPresented) {
+            if let track {
+                PlaylistPickerSheet(track: track)
+                    .presentationDetents([.medium, .large])
+            }
+        }
         .gesture(
             DragGesture(minimumDistance: 30)
                 .onEnded { value in
@@ -56,53 +75,99 @@ struct FullPlayerView: View {
 
     private var grabber: some View {
         Capsule()
-            .fill(.white.opacity(0.35))
-            .frame(width: 40, height: 5)
-            .padding(.top, Spacing.m)
+            .fill(.white.opacity(0.3))
+            .frame(width: 36, height: 5)
+            .contentShape(.rect.inset(by: -12))
+            .onTapGesture { dismiss() }
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel(String(localized: "Закрыть плеер"))
-            .onTapGesture { dismiss() }
     }
 
     private var artwork: some View {
         Group {
             if let track {
-                RemoteArtwork(url: track.coverURL, seed: track.id, cornerRadius: Radius.card)
+                RemoteArtwork(url: track.coverURL, seed: track.id, cornerRadius: 14)
             } else {
                 PlaceholderArtwork(seed: UUID())
-                    .clipShape(.rect(cornerRadius: Radius.card))
+                    .clipShape(.rect(cornerRadius: 14))
             }
         }
         .aspectRatio(1, contentMode: .fit)
         .shadow(
-            color: palette.colors.first?.color.opacity(player.isPlaying ? 0.55 : 0.25) ?? .black.opacity(0.3),
-            radius: player.isPlaying ? 34 : 18,
-            y: player.isPlaying ? 18 : 10
+            color: .black.opacity(player.isPlaying ? 0.45 : 0.25),
+            radius: player.isPlaying ? 28 : 14,
+            y: player.isPlaying ? 14 : 8
         )
-        // Обложка «дышит»: на паузе сжимается, как в Apple Music.
-        .scaleEffect(reduceMotion ? 1 : (player.isPlaying ? 1 : 0.78))
+        // Обложка «дышит»: на паузе слегка сжимается, как в Apple Music.
+        .scaleEffect(reduceMotion ? 1 : (player.isPlaying ? 1 : 0.88))
         .cwAnimation(Motion.artwork, value: player.isPlaying)
-        .frame(maxWidth: .infinity)
     }
 
-    private var titles: some View {
-        VStack(spacing: Spacing.xs) {
-            Text(track?.title ?? String(localized: "Ничего не играет"))
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-                .multilineTextAlignment(.center)
-                .contentTransition(.opacity)
+    /// Название и исполнитель слева, лайк и меню — справа.
+    private var titleRow: some View {
+        HStack(alignment: .center, spacing: Spacing.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track?.title ?? String(localized: "Ничего не играет"))
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
 
-            if let artist = track?.artist {
-                Text(artist)
+                Text(track?.artist ?? "")
                     .font(.title3)
-                    .foregroundStyle(.white.opacity(0.75))
+                    .foregroundStyle(.white.opacity(0.6))
                     .lineLimit(1)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .animation(Motion.gentle, value: track?.id)
+
+            if let track {
+                Button {
+                    player.toggleLikeOnCurrent()
+                } label: {
+                    Image(systemName: track.isLiked ? "heart.fill" : "heart")
+                        .font(.title3)
+                        .foregroundStyle(track.isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.85)))
+                        .symbolEffect(.bounce, value: track.isLiked)
+                        .frame(width: 32, height: Layout.minimumTapTarget)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .sensoryFeedback(.impact(weight: .light), trigger: track.isLiked)
+                .accessibilityLabel(track.isLiked
+                                    ? String(localized: "Убрать из любимых")
+                                    : String(localized: "В любимые"))
+
+                trackMenu(for: track)
+            }
         }
-        .frame(maxWidth: .infinity)
-        .animation(Motion.gentle, value: track?.id)
+    }
+
+    private func trackMenu(for track: Track) -> some View {
+        Menu {
+            Button {
+                player.playNext(track)
+            } label: {
+                Label(String(localized: "Играть следующим"), systemImage: "text.line.first.and.arrowtriangle.forward")
+            }
+            Button {
+                isPlaylistPickerPresented = true
+            } label: {
+                Label(String(localized: "Добавить в плейлист"), systemImage: "text.badge.plus")
+            }
+            Divider()
+            Button {
+                isQueuePresented = true
+            } label: {
+                Label(String(localized: "Очередь"), systemImage: "list.bullet")
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.title3)
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(width: 32, height: Layout.minimumTapTarget)
+                .contentShape(.rect)
+        }
+        .accessibilityLabel(String(localized: "Ещё"))
     }
 
     private var scrubber: some View {
@@ -114,134 +179,147 @@ struct FullPlayerView: View {
         )
     }
 
+    /// Транспорт без стеклянных подложек — в Apple Music это просто символы.
     private var transport: some View {
-        GlassEffectContainer(spacing: Spacing.l) {
-            HStack(spacing: Spacing.xxl) {
-                transportButton(
-                    symbol: "backward.fill",
-                    label: String(localized: "Предыдущий трек"),
-                    size: .title2
-                ) {
-                    player.previous()
-                }
-
-                Button {
-                    player.togglePlayPause()
-                } label: {
-                    Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                        .font(.system(size: 30, weight: .medium))
-                        .frame(width: 68, height: 68)
-                        .contentTransition(.symbolEffect(.replace))
-                }
-                .buttonStyle(.plain)
-                .glassEffect(.clear.interactive(), in: .circle)
-                .glassEffectID("transport.play", in: transportNamespace)
-                .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
-                .accessibilityLabel(player.isPlaying
-                                    ? String(localized: "Пауза")
-                                    : String(localized: "Играть"))
-
-                transportButton(
-                    symbol: "forward.fill",
-                    label: String(localized: "Следующий трек"),
-                    size: .title2
-                ) {
-                    player.next()
-                }
-                .disabled(!player.queue.canAdvance)
+        HStack {
+            transportButton(
+                symbol: "backward.fill",
+                size: 30,
+                label: String(localized: "Предыдущий трек")
+            ) {
+                player.previous()
             }
-            .foregroundStyle(.white)
+
+            Spacer()
+
+            Button {
+                player.togglePlayPause()
+            } label: {
+                Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
+                    .font(.system(size: 44, weight: .medium))
+                    .frame(width: 64, height: 64)
+                    .contentTransition(.symbolEffect(.replace))
+                    .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .sensoryFeedback(.impact(weight: .light), trigger: player.isPlaying)
+            .accessibilityLabel(player.isPlaying
+                                ? String(localized: "Пауза")
+                                : String(localized: "Играть"))
+
+            Spacer()
+
+            transportButton(
+                symbol: "forward.fill",
+                size: 30,
+                label: String(localized: "Следующий трек")
+            ) {
+                player.next()
+            }
+            .disabled(!player.queue.canAdvance)
         }
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(.white)
+        .padding(.horizontal, Spacing.xxl)
     }
 
     private func transportButton(
         symbol: String,
+        size: CGFloat,
         label: String,
-        size: Font,
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(size)
-                .frame(width: 52, height: 52)
-                .contentShape(.circle)
+                .font(.system(size: size, weight: .medium))
+                .frame(width: 56, height: 56)
+                .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .glassEffect(.clear.interactive(), in: .circle)
         .accessibilityLabel(label)
     }
 
-    /// Громкость системная — тот же ползунок, что в Apple Music: он уводит
-    /// звук вместе с маршрутом AirPlay и реагирует на кнопки на корпусе.
+    /// Громкость системная — тот же ползунок, что в Apple Music: он ведёт
+    /// громкость текущего маршрута, включая AirPlay, и реагирует на кнопки
+    /// на корпусе телефона.
     private var volume: some View {
         HStack(spacing: Spacing.m) {
             Image(systemName: "speaker.fill")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.white.opacity(0.45))
 
             SystemVolumeSlider()
-                .frame(height: 28)
+                .frame(height: 24)
 
             Image(systemName: "speaker.wave.3.fill")
                 .font(.caption)
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.white.opacity(0.45))
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Громкость"))
     }
 
     private var bottomRow: some View {
-        HStack(spacing: Spacing.xxl) {
-            Button {
-                player.toggleShuffle()
-            } label: {
-                Image(systemName: "shuffle")
-                    .font(.body)
-                    .frame(minWidth: Layout.minimumTapTarget, minHeight: Layout.minimumTapTarget)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(player.queue.isShuffled ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.7)))
-            .accessibilityLabel(String(localized: "Перемешать"))
-            .accessibilityValue(player.queue.isShuffled
-                                ? String(localized: "включено")
-                                : String(localized: "выключено"))
+        HStack {
+            Spacer()
 
-            if let track {
-                LikeButton(isLiked: track.isLiked) {
-                    player.toggleLikeOnCurrent()
-                }
-                .foregroundStyle(track.isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.7)))
+            iconButton(
+                symbol: "shuffle",
+                isActive: player.queue.isShuffled,
+                label: String(localized: "Перемешать"),
+                value: player.queue.isShuffled
+                    ? String(localized: "включено")
+                    : String(localized: "выключено")
+            ) {
+                player.toggleShuffle()
             }
+
+            Spacer()
 
             AirPlayButton()
-                .frame(width: Layout.minimumTapTarget, height: Layout.minimumTapTarget)
+                .frame(width: 28, height: Layout.minimumTapTarget)
 
-            Button {
+            Spacer()
+
+            iconButton(
+                symbol: "list.bullet",
+                isActive: false,
+                label: String(localized: "Очередь")
+            ) {
                 isQueuePresented = true
-            } label: {
-                Image(systemName: "list.bullet")
-                    .font(.body)
-                    .frame(minWidth: Layout.minimumTapTarget, minHeight: Layout.minimumTapTarget)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.white.opacity(0.7))
-            .accessibilityLabel(String(localized: "Очередь"))
 
-            Button {
+            Spacer()
+
+            iconButton(
+                symbol: player.queue.repeatMode.symbolName,
+                isActive: player.queue.repeatMode.isActive,
+                label: String(localized: "Повтор")
+            ) {
                 player.cycleRepeatMode()
-            } label: {
-                Image(systemName: player.queue.repeatMode.symbolName)
-                    .font(.body)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(minWidth: Layout.minimumTapTarget, minHeight: Layout.minimumTapTarget)
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(player.queue.repeatMode.isActive
-                             ? AnyShapeStyle(.tint)
-                             : AnyShapeStyle(.white.opacity(0.7)))
-            .accessibilityLabel(String(localized: "Повтор"))
+
+            Spacer()
         }
+    }
+
+    private func iconButton(
+        symbol: String,
+        isActive: Bool,
+        label: String,
+        value: String? = nil,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 18))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: Layout.minimumTapTarget)
+                .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(isActive ? AnyShapeStyle(.tint) : AnyShapeStyle(.white.opacity(0.6)))
+        .accessibilityLabel(label)
+        .accessibilityValue(value ?? "")
     }
 }
 
@@ -265,7 +343,7 @@ private struct PlayerBackdrop: View {
 
             // Затемнение снизу вверх держит контраст текста и контролов.
             LinearGradient(
-                colors: [.black.opacity(0.15), .black.opacity(0.55)],
+                colors: [.black.opacity(0.2), .black.opacity(0.55)],
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -326,7 +404,7 @@ private struct AirPlayButton: UIViewRepresentable {
 
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
-        view.tintColor = UIColor.white.withAlphaComponent(0.7)
+        view.tintColor = UIColor.white.withAlphaComponent(0.6)
         view.activeTintColor = UIColor.tintColor
         view.prioritizesVideoDevices = false
         return view

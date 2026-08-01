@@ -27,18 +27,18 @@ struct ScrubBar: View {
     }
 
     private var barHeight: CGFloat {
-        isDragging ? 14 : 6
+        isDragging ? 12 : 7
     }
 
     var body: some View {
-        VStack(spacing: Spacing.s) {
+        VStack(spacing: Spacing.xs) {
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(.white.opacity(0.22))
+                        .fill(.white.opacity(0.2))
 
                     Capsule()
-                        .fill(.white.opacity(0.92))
+                        .fill(.white.opacity(0.85))
                         .frame(width: max(barHeight, proxy.size.width * progress))
                 }
                 .frame(height: barHeight)
@@ -46,7 +46,7 @@ struct ScrubBar: View {
                 .contentShape(.rect)
                 .gesture(dragGesture(width: proxy.size.width))
             }
-            .frame(height: 28)
+            .frame(height: 22)
             .animation(reduceMotion ? Motion.gentle : Motion.snappy, value: isDragging)
 
             HStack {
@@ -54,8 +54,8 @@ struct ScrubBar: View {
                 Spacer()
                 Text(TimeFormatter.remaining(elapsed: displayedElapsed, duration: duration))
             }
-            .font(.caption.monospacedDigit())
-            .foregroundStyle(.white.opacity(0.7))
+            .font(.caption2.monospacedDigit())
+            .foregroundStyle(.white.opacity(0.55))
             .contentTransition(.numericText())
         }
         .sensoryFeedback(.selection, trigger: isDragging)

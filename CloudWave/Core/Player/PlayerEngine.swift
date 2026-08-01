@@ -49,6 +49,8 @@ final class PlayerEngine {
     @ObservationIgnored private var preloadedItem: (trackID: UUID, item: AVPlayerItem)?
     /// Воспроизведение было прервано звонком и должно продолжиться само.
     @ObservationIgnored private var shouldResumeAfterInterruption = false
+    /// Защита от бесконечного цикла пересоздания упавшего элемента.
+    @ObservationIgnored private var didRetryCurrentTrack = false
 
     /// Колбэк для синхронизации лайка с каталогом.
     var onLikeToggled: ((UUID, Bool) async -> Void)?
@@ -187,11 +189,20 @@ final class PlayerEngine {
         loadTask?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
+        // Заготовка следующего трека несёт в себе токен, с которым была создана.
+        // После выхода из аккаунта он больше не действует, и переиспользование
+        // такого элемента приводит к 401 и тишине вместо музыки.
+        preloadedItem = nil
         isPlaying = false
         elapsed = 0
         duration = 0
         nowPlaying.clear()
         session.deactivate()
+    }
+
+    /// Сбрасывает заготовки при смене токена — их заголовок авторизации протух.
+    func discardPreloadedItems() {
+        preloadedItem = nil
     }
 
     /// Обновляет лайк текущего трека и синхронизирует его с каталогом.
@@ -202,6 +213,10 @@ final class PlayerEngine {
         Task { [onLikeToggled] in
             await onLikeToggled?(track.id, newValue)
         }
+    }
+
+    func dismissFailure() {
+        failureMessage = nil
     }
 
     /// Приводит лайк в очереди к состоянию, изменённому на другом экране.
@@ -216,6 +231,7 @@ final class PlayerEngine {
 
         loadTask?.cancel()
         failureMessage = nil
+        didRetryCurrentTrack = false
         elapsed = 0
         duration = Double(track.durationSeconds ?? 0)
         isBuffering = true
@@ -245,6 +261,45 @@ final class PlayerEngine {
             }
             self.publishNowPlaying()
             await self.preloadNextTrack()
+        }
+    }
+
+    /// Элемент не загрузился.
+    ///
+    /// Чаще всего это протухший токен: заголовок авторизации вшивается в
+    /// `AVURLAsset` при создании и не обновляется сам. Поэтому один раз молча
+    /// пересобираем элемент — к этому моменту `APIClient` обычно уже успел
+    /// перевыпустить токен, — и только если не помогло, показываем ошибку.
+    private func handleItemFailure(_ error: Error?) {
+        guard !didRetryCurrentTrack, queue.current != nil else {
+            isBuffering = false
+            isPlaying = false
+            failureMessage = error?.localizedDescription
+                ?? String(localized: "Не удалось загрузить трек.")
+            return
+        }
+
+        didRetryCurrentTrack = true
+        preloadedItem = nil
+
+        Task { [weak self] in
+            guard let self else { return }
+            // Если токен протух, подталкиваем тихий релогин.
+            _ = await self.tokens.refreshToken(after: await self.tokens.currentToken)
+            guard let track = self.queue.current,
+                  let item = await self.makeItem(for: track)
+            else {
+                self.isBuffering = false
+                self.isPlaying = false
+                self.failureMessage = String(localized: "Не удалось загрузить трек.")
+                return
+            }
+            let shouldPlay = self.isPlaying
+            self.attach(item)
+            if shouldPlay {
+                self.session.activate()
+                self.player.play()
+            }
         }
     }
 
@@ -297,11 +352,8 @@ final class PlayerEngine {
                     }
                     self.publishNowPlaying()
                 case .failed:
-                    self.isBuffering = false
-                    self.isPlaying = false
-                    self.failureMessage = error?.localizedDescription
-                        ?? String(localized: "Не удалось загрузить трек.")
                     self.logger.error("Элемент плеера упал: \(error?.localizedDescription ?? "—", privacy: .public)")
+                    self.handleItemFailure(error)
                 default:
                     break
                 }
