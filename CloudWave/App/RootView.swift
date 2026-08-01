@@ -5,6 +5,7 @@ struct RootView: View {
 
     @Environment(AppEnvironment.self) private var app
     @Environment(SessionStore.self) private var session
+    @Environment(PlayerEngine.self) private var player
 
     var body: some View {
         ZStack {
@@ -28,6 +29,19 @@ struct RootView: View {
             if !isSignedIn {
                 Task { await app.resetAfterSignOut() }
             }
+        }
+        // Ошибку воспроизведения обязательно показывать: молча замолчавший
+        // плеер выглядит как поломка приложения без единой подсказки.
+        .alert(
+            String(localized: "Не удалось воспроизвести"),
+            isPresented: Binding(
+                get: { player.failureMessage != nil },
+                set: { if !$0 { player.dismissFailure() } }
+            )
+        ) {
+            Button(String(localized: "Понятно"), role: .cancel) { player.dismissFailure() }
+        } message: {
+            Text(player.failureMessage ?? "")
         }
     }
 }

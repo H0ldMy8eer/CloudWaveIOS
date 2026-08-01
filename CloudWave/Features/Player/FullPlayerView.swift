@@ -28,11 +28,15 @@ struct FullPlayerView: View {
                 grabber
                     .padding(.top, Spacing.m)
 
-                Spacer(minLength: Spacing.l)
+                Spacer(minLength: Spacing.m)
 
                 artwork
 
-                Spacer(minLength: Spacing.xxl)
+                // Единственный гибкий промежуток на весь экран: обложка тянется
+                // сверху, блок управления прижат к низу. Со вторым распоркой
+                // внизу свободное место делилось пополам, и кнопки повисали
+                // в воздухе на высоких экранах.
+                Spacer(minLength: Spacing.xl)
 
                 VStack(spacing: Spacing.xl) {
                     titleRow
@@ -41,11 +45,9 @@ struct FullPlayerView: View {
                     volume
                     bottomRow
                 }
-
-                Spacer(minLength: Spacing.l)
             }
             .padding(.horizontal, 28)
-            .padding(.bottom, Spacing.l)
+            .padding(.bottom, Spacing.s)
         }
         .preferredColorScheme(.dark)
         .task(id: track?.id) {
@@ -247,9 +249,26 @@ struct FullPlayerView: View {
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.45))
 
+            // В симуляторе управлять громкостью нечем, и MPVolumeView там
+            // не рисует ничего — подставляем неактивную полосу, чтобы ряд
+            // не выглядел сломанным при отладке.
+            #if targetEnvironment(simulator)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.2))
+                    Capsule()
+                        .fill(.white.opacity(0.5))
+                        .frame(width: proxy.size.width * 0.35)
+                }
+                .frame(height: 7)
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 22)
+            #else
             SystemVolumeSlider()
                 .frame(maxWidth: .infinity)
                 .frame(height: 24)
+            #endif
 
             Image(systemName: "speaker.wave.3.fill")
                 .font(.caption)
@@ -384,9 +403,38 @@ private struct SystemVolumeSlider: UIViewRepresentable {
         // а сам MPVolumeView с тех пор рисует только ползунок.
         let view = MPVolumeView(frame: .zero)
         view.tintColor = .white
-        view.setVolumeThumbImage(Self.thumbImage, for: .normal)
+
+        // Штатный ползунок — тонкая линия с круглым бегунком, рядом с полосой
+        // перемотки он смотрится инородно. Подменяем дорожки на капсулы той же
+        // толщины, а бегунок прячем прозрачной картинкой, сохраняя область
+        // касания.
+        view.setMinimumVolumeSliderImage(Self.trackImage(alpha: 0.85), for: .normal)
+        view.setMaximumVolumeSliderImage(Self.trackImage(alpha: 0.2), for: .normal)
+        view.setVolumeThumbImage(Self.hiddenThumb, for: .normal)
         return view
     }
+
+    /// Растягиваемая капсула высотой как у полосы перемотки.
+    private static func trackImage(alpha: CGFloat) -> UIImage {
+        let height: CGFloat = 7
+        let size = CGSize(width: height, height: height)
+        let image = UIGraphicsImageRenderer(size: size).image { _ in
+            UIColor.white.withAlphaComponent(alpha).setFill()
+            UIBezierPath(
+                roundedRect: CGRect(origin: .zero, size: size),
+                cornerRadius: height / 2
+            ).fill()
+        }
+        return image.resizableImage(
+            withCapInsets: UIEdgeInsets(top: 0, left: height / 2, bottom: 0, right: height / 2),
+            resizingMode: .stretch
+        )
+    }
+
+    /// Прозрачный бегунок: визуально его нет, но тянуть ползунок можно.
+    private static let hiddenThumb: UIImage = {
+        UIGraphicsImageRenderer(size: CGSize(width: 22, height: 22)).image { _ in }
+    }()
 
     func updateUIView(_ uiView: MPVolumeView, context: Context) {}
 
@@ -399,14 +447,6 @@ private struct SystemVolumeSlider: UIViewRepresentable {
         CGSize(width: proposal.width ?? 200, height: proposal.height ?? 24)
     }
 
-    /// Стандартный бегунок крупный и выбивается из оформления плеера.
-    private static let thumbImage: UIImage = {
-        let side: CGFloat = 12
-        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
-            UIColor.white.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
-        }
-    }()
 }
 
 /// Системная кнопка AirPlay — своей замены у SwiftUI пока нет.

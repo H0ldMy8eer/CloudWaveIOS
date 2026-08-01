@@ -26,17 +26,31 @@ struct MiniPlayerView: View {
         .cwAnimation(Motion.emphasis, value: player.currentTrack?.id)
     }
 
+    /// Высота управляющих элементов.
+    ///
+    /// Критично: в свёрнутом состоянии аксессуар делит строку с таб-баром и
+    /// получает совсем немного места по вертикали. Если запросить здесь
+    /// стандартные 44 pt, система не сможет сжать бар — и он просто перестаёт
+    /// сворачиваться при прокрутке.
+    private var controlHeight: CGFloat {
+        isInline ? 30 : Layout.minimumTapTarget
+    }
+
+    private var artworkSide: CGFloat {
+        isInline ? 26 : Layout.miniPlayerArtwork
+    }
+
     private func content(for track: Track) -> some View {
-        HStack(spacing: Spacing.m) {
-            RemoteArtwork(url: track.coverURL, seed: track.id, cornerRadius: Radius.artworkSmall)
-                .frame(width: Layout.miniPlayerArtwork, height: Layout.miniPlayerArtwork)
+        HStack(spacing: isInline ? Spacing.s : Spacing.m) {
+            RemoteArtwork(url: track.coverURL, seed: track.id, cornerRadius: isInline ? 5 : Radius.artworkSmall)
+                .frame(width: artworkSide, height: artworkSide)
                 .matchedTransitionSource(id: PlayerTransition.id, in: namespace)
 
             // Название и исполнитель видны в обоих состояниях — как в Apple Music.
             // В свёрнутом просто мельче шрифт, чтобы обе строки поместились.
             VStack(alignment: .leading, spacing: 0) {
                 Text(track.title)
-                    .font(isInline ? .caption.weight(.medium) : .subheadline.weight(.medium))
+                    .font(isInline ? .caption2.weight(.medium) : .subheadline.weight(.medium))
                     .lineLimit(1)
                     .truncationMode(.tail)
 
@@ -52,9 +66,9 @@ struct MiniPlayerView: View {
                 player.togglePlayPause()
             } label: {
                 Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                    .font(.title3)
+                    .font(isInline ? .subheadline : .title3)
                     .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 32, height: Layout.minimumTapTarget)
+                    .frame(width: isInline ? 26 : 32, height: controlHeight)
                     .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -69,7 +83,7 @@ struct MiniPlayerView: View {
                 } label: {
                     Image(systemName: "forward.fill")
                         .font(.body)
-                        .frame(width: 32, height: Layout.minimumTapTarget)
+                        .frame(width: 32, height: controlHeight)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
@@ -77,7 +91,7 @@ struct MiniPlayerView: View {
                 .accessibilityLabel(String(localized: "Следующий трек"))
             }
         }
-        .padding(.horizontal, Spacing.m)
+        .padding(.horizontal, isInline ? Spacing.s : Spacing.m)
         .contentShape(.rect)
         .onTapGesture(perform: onTap)
         // Свайп вверх открывает плеер — привычный жест из Apple Music.
