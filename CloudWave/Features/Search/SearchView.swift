@@ -115,6 +115,7 @@ struct SearchView: View {
             .padding(Spacing.screenEdge)
             .padding(.bottom, Layout.playerClearance)
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 
     private var resultsList: some View {

@@ -63,6 +63,7 @@ struct CollectionView: View {
             }
             .padding(.bottom, Layout.playerClearance)
         }
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

@@ -56,6 +56,11 @@ final class PlayerEngine {
     init(tokens: TokenProvider) {
         self.tokens = tokens
         player.automaticallyWaitsToMinimizeStalling = true
+        // CloudWave — аудио-приложение. Пока внешнее воспроизведение разрешено,
+        // AVPlayer отдаёт поток по видео-каналу AirPlay, и приёмник (тот же
+        // MacBook) принимает трек как видеофайл. Со снятым флагом звук уходит
+        // обычным аудио-маршрутом через AVAudioSession.
+        player.allowsExternalPlayback = false
         observePlayer()
         configureSessionHandlers()
         configureRemoteCommands()

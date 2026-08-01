@@ -32,20 +32,22 @@ struct MiniPlayerView: View {
                 .frame(width: Layout.miniPlayerArtwork, height: Layout.miniPlayerArtwork)
                 .matchedTransitionSource(id: PlayerTransition.id, in: namespace)
 
-            if !isInline {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title)
-                        .font(.subheadline.weight(.medium))
-                        .lineLimit(1)
+            // В свёрнутом состоянии места мало, но название всё равно нужно:
+            // без него капсула выглядит пустой. Убираем только исполнителя.
+            VStack(alignment: .leading, spacing: 1) {
+                Text(track.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                if !isInline {
                     Text(track.artist)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Button {
                 player.togglePlayPause()
@@ -94,16 +96,22 @@ struct MiniPlayerView: View {
         .accessibilityHint(String(localized: "Дважды коснитесь, чтобы открыть плеер"))
     }
 
-    /// Тонкая полоса прогресса по нижней кромке капсулы.
+    /// Тонкая полоса прогресса по нижней кромке капсулы. Утоплена внутрь, иначе
+    /// на краю стекла читается как артефакт отрисовки.
     private var progressLine: some View {
         GeometryReader { proxy in
-            Capsule()
-                .fill(.tint)
-                .frame(width: proxy.size.width * player.progress, height: 2)
-                .animation(.linear(duration: 0.5), value: player.progress)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(.primary.opacity(0.12))
+                Capsule()
+                    .fill(.tint)
+                    .frame(width: proxy.size.width * player.progress)
+                    .animation(.linear(duration: 0.5), value: player.progress)
+            }
         }
         .frame(height: 2)
-        .padding(.horizontal, Spacing.m)
+        .padding(.horizontal, Spacing.l)
+        .padding(.bottom, Spacing.s)
         .allowsHitTesting(false)
     }
 
