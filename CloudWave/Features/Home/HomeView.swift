@@ -76,9 +76,6 @@ struct HomeView: View {
             .padding(.vertical, Spacing.l)
             .padding(.bottom, Layout.playerClearance)
         }
-        // Без размытия у кромки контент читается сквозь стекло таб-бара
-        // и мини-плеера как каша.
-        .scrollEdgeEffectStyle(.soft, for: .bottom)
         .refreshable {
             await model.load(app, force: true)
         }

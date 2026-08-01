@@ -248,6 +248,7 @@ struct FullPlayerView: View {
                 .foregroundStyle(.white.opacity(0.45))
 
             SystemVolumeSlider()
+                .frame(maxWidth: .infinity)
                 .frame(height: 24)
 
             Image(systemName: "speaker.wave.3.fill")
@@ -388,6 +389,15 @@ private struct SystemVolumeSlider: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+
+    /// Без этого ползунок не виден.
+    ///
+    /// `MPVolumeView` не сообщает осмысленный `intrinsicContentSize`, поэтому
+    /// SwiftUI схлопывает его в нулевую ширину, и в ряду остаются только иконки
+    /// динамиков. Занимаем всю предложенную ширину.
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MPVolumeView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 200, height: proposal.height ?? 24)
+    }
 
     /// Стандартный бегунок крупный и выбивается из оформления плеера.
     private static let thumbImage: UIImage = {
