@@ -104,7 +104,9 @@ final class APIClient: Sendable {
         case 200..<300:
             return data
         case 401:
-            throw APIError.unauthorized
+            // На открытых эндпоинтах (вход, регистрация) 401 означает неверные
+            // данные, а не протухшую сессию — и повторять запрос бессмысленно.
+            throw endpoint.requiresAuth ? APIError.unauthorized : APIError.invalidCredentials
         case 403:
             throw APIError.forbidden
         case 404:

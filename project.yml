@@ -34,7 +34,10 @@ targets:
       Release: Config/Release.xcconfig
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.cloudwave.ios
+        # Идентификатор и команда разработчика берутся из xcconfig, чтобы их
+        # можно было переопределить в Secrets.xcconfig: настройки, выставленные
+        # в Xcode вручную, потерялись бы при следующем xcodegen generate.
+        PRODUCT_BUNDLE_IDENTIFIER: $(CW_BUNDLE_ID)
         PRODUCT_NAME: CloudWave
         MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"

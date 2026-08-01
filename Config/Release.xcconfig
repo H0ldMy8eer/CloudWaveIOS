@@ -6,9 +6,6 @@
 API_HOST = cloudwave.example.com
 API_BASE_URL = https$(URL_SEP)$(API_HOST)
 
-PRODUCT_BUNDLE_IDENTIFIER = com.cloudwave.ios
-PRODUCT_NAME = CloudWave
-
 SWIFT_OPTIMIZATION_LEVEL = -O
 SWIFT_COMPILATION_MODE = wholemodule
 ONLY_ACTIVE_ARCH = NO

@@ -258,8 +258,8 @@ private struct AuthBackdrop: View {
         Canvas { context, size in
             for index in 0..<3 {
                 let offset = Double(index) * 0.7
-                let amplitude = size.height * 0.045
-                let baseline = size.height * (0.62 + Double(index) * 0.07)
+                let amplitude = size.height * 0.035
+                let baseline = size.height * (0.76 + Double(index) * 0.06)
 
                 var path = Path()
                 path.move(to: CGPoint(x: 0, y: size.height))

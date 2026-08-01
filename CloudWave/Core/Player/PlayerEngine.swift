@@ -331,10 +331,15 @@ final class PlayerEngine {
             object: nil,
             queue: .main
         ) { [weak self] notification in
+            // Сам Notification не Sendable, поэтому через границу изоляции
+            // отправляем только идентификатор объекта.
+            guard let item = notification.object as? AVPlayerItem else { return }
+            let finishedItem = ObjectIdentifier(item)
+
             MainActor.assumeIsolated {
                 guard let self,
-                      let finished = notification.object as? AVPlayerItem,
-                      finished === self.player.currentItem
+                      let current = self.player.currentItem,
+                      ObjectIdentifier(current) == finishedItem
                 else { return }
                 self.handlePlaybackEnded()
             }

@@ -74,38 +74,23 @@ struct ProfileView: View {
     // MARK: - Секции
 
     private var accountSection: some View {
-        Section {
+        // Профиль читается здесь, а не внутри PhotosPicker: его замыкание
+        // помечено как Sendable, и обращаться к session изнутри него нельзя.
+        let profile = session.profile
+
+        return Section {
             HStack(spacing: Spacing.l) {
                 PhotosPicker(selection: $photoItem, matching: .images) {
-                    ZStack {
-                        if let url = session.profile?.avatarURL {
-                            RemoteArtwork(url: url, seed: session.profile?.id ?? UUID(), cornerRadius: 32)
-                                .frame(width: 64, height: 64)
-                                .clipShape(.circle)
-                        } else {
-                            Text(session.profile?.initials ?? "?")
-                                .font(.title2.weight(.semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 64, height: 64)
-                                .background(.tint, in: .circle)
-                        }
-
-                        Image(systemName: "camera.fill")
-                            .font(.caption2)
-                            .foregroundStyle(.white)
-                            .padding(5)
-                            .background(.black.opacity(0.55), in: .circle)
-                            .offset(x: 22, y: 22)
-                    }
+                    AvatarThumbnail(profile: profile)
                 }
                 .buttonStyle(.plain)
                 .disabled(session.isGuest)
                 .accessibilityLabel(String(localized: "Сменить аватар"))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(session.profile?.username ?? "—")
+                    Text(profile?.username ?? "—")
                         .font(.headline)
-                    Text(session.profile?.email ?? "")
+                    Text(profile?.email ?? "")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -195,6 +180,36 @@ struct ProfileView: View {
             } catch {
                 statusMessage = (error as? APIError)?.errorDescription ?? error.localizedDescription
             }
+        }
+    }
+}
+
+/// Аватар с меткой камеры. Отдельное представление, чтобы его можно было
+/// использовать внутри неизолированного замыкания PhotosPicker.
+private struct AvatarThumbnail: View {
+
+    let profile: Profile?
+
+    var body: some View {
+        ZStack {
+            if let profile, let url = profile.avatarURL {
+                RemoteArtwork(url: url, seed: profile.id, cornerRadius: 32)
+                    .frame(width: 64, height: 64)
+                    .clipShape(.circle)
+            } else {
+                Text(profile?.initials ?? "?")
+                    .font(.title2.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 64, height: 64)
+                    .background(.tint, in: .circle)
+            }
+
+            Image(systemName: "camera.fill")
+                .font(.caption2)
+                .foregroundStyle(.white)
+                .padding(5)
+                .background(.black.opacity(0.55), in: .circle)
+                .offset(x: 22, y: 22)
         }
     }
 }

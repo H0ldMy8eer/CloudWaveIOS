@@ -40,13 +40,18 @@ final class AudioSessionManager {
     private func observeNotifications() {
         let center = NotificationCenter.default
 
+        // Notification не Sendable, поэтому её разбираем прямо в колбэке, а через
+        // границу изоляции передаём только числовые коды.
         center.addObserver(
             forName: AVAudioSession.interruptionNotification,
             object: AVAudioSession.sharedInstance(),
             queue: .main
         ) { [weak self] notification in
+            guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt else { return }
+            let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
+
             MainActor.assumeIsolated {
-                self?.handleInterruption(notification)
+                self?.handleInterruption(typeRaw: raw, optionsRaw: optionsRaw)
             }
         }
 
@@ -55,22 +60,21 @@ final class AudioSessionManager {
             object: AVAudioSession.sharedInstance(),
             queue: .main
         ) { [weak self] notification in
+            guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt else { return }
+
             MainActor.assumeIsolated {
-                self?.handleRouteChange(notification)
+                self?.handleRouteChange(reasonRaw: raw)
             }
         }
     }
 
-    private func handleInterruption(_ notification: Notification) {
-        guard let raw = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
-              let type = AVAudioSession.InterruptionType(rawValue: raw)
-        else { return }
+    private func handleInterruption(typeRaw: UInt, optionsRaw: UInt) {
+        guard let type = AVAudioSession.InterruptionType(rawValue: typeRaw) else { return }
 
         switch type {
         case .began:
             onInterruptionBegan?()
         case .ended:
-            let optionsRaw = notification.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
             let options = AVAudioSession.InterruptionOptions(rawValue: optionsRaw)
             onInterruptionEnded?(options.contains(.shouldResume))
         @unknown default:
@@ -78,10 +82,8 @@ final class AudioSessionManager {
         }
     }
 
-    private func handleRouteChange(_ notification: Notification) {
-        guard let raw = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
-              let reason = AVAudioSession.RouteChangeReason(rawValue: raw)
-        else { return }
+    private func handleRouteChange(reasonRaw: UInt) {
+        guard let reason = AVAudioSession.RouteChangeReason(rawValue: reasonRaw) else { return }
 
         if reason == .oldDeviceUnavailable {
             onOutputDeviceDisconnected?()

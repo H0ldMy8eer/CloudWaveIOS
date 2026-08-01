@@ -9,8 +9,14 @@ IPHONEOS_DEPLOYMENT_TARGET = 26.0
 SWIFT_VERSION = 6.0
 TARGETED_DEVICE_FAMILY = 1
 
+// Идентификатор приложения. Для бесплатной учётной записи Apple он должен быть
+// глобально уникальным — если Xcode ругнётся, что идентификатор занят,
+// переопредели CW_BUNDLE_ID в Config/Secrets.xcconfig.
+CW_BUNDLE_ID = com.cloudwave.ios
+
 CODE_SIGN_STYLE = Automatic
-// Подставится автоматически при первом открытии в Xcode.
+// Идентификатор команды разработчика (Team ID). Задаётся в Secrets.xcconfig —
+// туда же, потому что этот файл не уезжает в git.
 DEVELOPMENT_TEAM =
 
 ENABLE_BITCODE = NO

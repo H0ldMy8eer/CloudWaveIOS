@@ -3,6 +3,9 @@ import Foundation
 enum APIError: LocalizedError, Sendable, Equatable {
     /// 401 — токен истёк или неверен. Обрабатывается тихим релогином.
     case unauthorized
+    /// 401 на входе или регистрации: дело не в сессии, а в неверной паре
+    /// почта–пароль.
+    case invalidCredentials
     /// 403 — не хватает прав (например, загрузка треков только для админа).
     case forbidden
     case notFound
@@ -20,6 +23,8 @@ enum APIError: LocalizedError, Sendable, Equatable {
         switch self {
         case .unauthorized:
             String(localized: "Сессия истекла. Войдите ещё раз.")
+        case .invalidCredentials:
+            String(localized: "Неверная почта или пароль.")
         case .forbidden:
             String(localized: "Недостаточно прав для этого действия.")
         case .notFound:
@@ -48,7 +53,8 @@ enum APIError: LocalizedError, Sendable, Equatable {
         switch self {
         case .offline, .timedOut, .network, .server:
             true
-        case .unauthorized, .forbidden, .notFound, .conflict, .badRequest, .decoding, .invalidResponse:
+        case .unauthorized, .invalidCredentials, .forbidden, .notFound,
+             .conflict, .badRequest, .decoding, .invalidResponse:
             false
         }
     }
