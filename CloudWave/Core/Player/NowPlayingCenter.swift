@@ -6,52 +6,58 @@ import UIKit
 final class NowPlayingCenter {
 
     private let infoCenter = MPNowPlayingInfoCenter.default()
-    private let commandCenter = MPRemoteCommandCenter.shared()
     private var artworkTrackID: UUID?
 
     /// Подписывает пульт на действия плеера. Вызывается один раз при запуске.
-    func configureCommands(
-        play: @escaping () -> Void,
-        pause: @escaping () -> Void,
-        toggle: @escaping () -> Void,
-        next: @escaping () -> Void,
-        previous: @escaping () -> Void,
-        seek: @escaping (TimeInterval) -> Void
+    ///
+    /// Метод намеренно `nonisolated`: MediaPlayer вызывает обработчики со своей
+    /// очереди, и замыкание, изолированное главным актором, уронило бы процесс
+    /// на проверке изоляции. Поэтому на главный актор прыгаем вручную.
+    nonisolated func configureCommands(
+        play: @escaping @MainActor @Sendable () -> Void,
+        pause: @escaping @MainActor @Sendable () -> Void,
+        toggle: @escaping @MainActor @Sendable () -> Void,
+        next: @escaping @MainActor @Sendable () -> Void,
+        previous: @escaping @MainActor @Sendable () -> Void,
+        seek: @escaping @MainActor @Sendable (TimeInterval) -> Void
     ) {
-        commandCenter.playCommand.addTarget { _ in
-            play()
+        let center = MPRemoteCommandCenter.shared()
+
+        center.playCommand.addTarget { _ in
+            Task { @MainActor in play() }
             return .success
         }
-        commandCenter.pauseCommand.addTarget { _ in
-            pause()
+        center.pauseCommand.addTarget { _ in
+            Task { @MainActor in pause() }
             return .success
         }
         // Кнопка на наушниках шлёт именно toggle — если сюда повесить play,
         // пауза с гарнитуры работать не будет.
-        commandCenter.togglePlayPauseCommand.addTarget { _ in
-            toggle()
+        center.togglePlayPauseCommand.addTarget { _ in
+            Task { @MainActor in toggle() }
             return .success
         }
-        commandCenter.nextTrackCommand.addTarget { _ in
-            next()
+        center.nextTrackCommand.addTarget { _ in
+            Task { @MainActor in next() }
             return .success
         }
-        commandCenter.previousTrackCommand.addTarget { _ in
-            previous()
+        center.previousTrackCommand.addTarget { _ in
+            Task { @MainActor in previous() }
             return .success
         }
-        commandCenter.changePlaybackPositionCommand.addTarget { event in
+        center.changePlaybackPositionCommand.addTarget { event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            seek(event.positionTime)
+            let position = event.positionTime
+            Task { @MainActor in seek(position) }
             return .success
         }
 
         // Перемотку удержанием не поддерживаем — эти команды лучше явно
         // выключить, иначе система рисует неработающие кнопки.
-        commandCenter.skipForwardCommand.isEnabled = false
-        commandCenter.skipBackwardCommand.isEnabled = false
-        commandCenter.seekForwardCommand.isEnabled = false
-        commandCenter.seekBackwardCommand.isEnabled = false
+        center.skipForwardCommand.isEnabled = false
+        center.skipBackwardCommand.isEnabled = false
+        center.seekForwardCommand.isEnabled = false
+        center.seekBackwardCommand.isEnabled = false
     }
 
     func update(track: Track?, elapsed: TimeInterval, duration: TimeInterval, rate: Float) {
@@ -95,10 +101,19 @@ final class NowPlayingCenter {
             let image = await ImageLoader.shared.image(for: url, targetPixels: 600)
             guard let self, let image, self.artworkTrackID == track.id else { return }
 
-            let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
             var info = self.infoCenter.nowPlayingInfo ?? [:]
-            info[MPMediaItemPropertyArtwork] = artwork
+            info[MPMediaItemPropertyArtwork] = Self.makeArtwork(from: image)
             self.infoCenter.nowPlayingInfo = info
         }
+    }
+
+    /// Обёртка обязана быть `nonisolated`.
+    ///
+    /// MediaPlayer дёргает обработчик запроса картинки со своей внутренней
+    /// очереди. Если создать его в контексте главного актора, замыкание
+    /// унаследует изоляцию, и рантайм убьёт процесс на `dispatch_assert_queue`
+    /// при первой же попытке отрисовать обложку на экране блокировки.
+    nonisolated static func makeArtwork(from image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
     }
 }

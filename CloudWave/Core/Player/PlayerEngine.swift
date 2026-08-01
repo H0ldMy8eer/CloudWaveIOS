@@ -127,8 +127,10 @@ final class PlayerEngine {
         let clamped = max(0, duration > 0 ? min(seconds, duration) : seconds)
         elapsed = clamped
         let time = CMTime(seconds: clamped, preferredTimescale: 600)
+        // Колбэк перемотки приходит с внутренней очереди AVFoundation, поэтому
+        // здесь именно переход на главный актор, а не assumeIsolated.
         player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-            MainActor.assumeIsolated {
+            Task { @MainActor in
                 self?.publishNowPlaying()
             }
         }
