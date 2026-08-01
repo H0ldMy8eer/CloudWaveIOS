@@ -2,10 +2,13 @@ import Foundation
 
 enum TimeFormatter {
 
-    /// Длительность в виде `3:34` или `1:02:11`. Прочерк, когда бекенд не
-    /// прислал длительность.
+    /// Длительность в виде `3:34` или `1:02:11`.
+    ///
+    /// Если бекенд не прислал длительность (в базе `duration_secs` пустой),
+    /// возвращается пустая строка: прочерк в списке треков выглядит как ошибка
+    /// приложения, хотя дело в данных.
     static func clock(seconds: Int?) -> String {
-        guard let seconds, seconds > 0 else { return "—:—" }
+        guard let seconds, seconds > 0 else { return "" }
         return clock(seconds: Double(seconds))
     }
 

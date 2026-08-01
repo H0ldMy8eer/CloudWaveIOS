@@ -81,20 +81,15 @@ struct PlaylistsView: View {
                 List(playlists) { playlist in
                     NavigationLink(value: LibraryRoute.playlist(playlist)) {
                         HStack(spacing: Spacing.m) {
-                            Image(systemName: playlist.symbolName)
-                                .font(.title3)
-                                .foregroundStyle(.tint)
+                            PlaylistArtwork(playlist: playlist)
                                 .frame(width: Layout.rowArtwork, height: Layout.rowArtwork)
-                                .background(Color.cwSecondaryBackground, in: .rect(cornerRadius: Radius.artworkSmall))
 
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(playlist.name).font(.body).lineLimit(1)
-                                if !playlist.description.isEmpty {
-                                    Text(playlist.description)
-                                        .font(.subheadline)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
+                                Text(subtitle(for: playlist))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
                         }
                     }
@@ -121,9 +116,16 @@ struct PlaylistsView: View {
         .task { await load() }
     }
 
+    private func subtitle(for playlist: Playlist) -> String {
+        if let count = playlist.trackCount {
+            return String(localized: "\(count) треков")
+        }
+        return playlist.description
+    }
+
     private func load() async {
         do {
-            playlists = try await app.playlists.playlists()
+            playlists = try await app.playlists.playlistsWithArtwork()
             error = nil
         } catch {
             self.error = error

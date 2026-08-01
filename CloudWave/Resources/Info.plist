@@ -20,25 +20,16 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
-	<key>LSRequiresIPhoneOS</key>
-	<true/>
-
-	<!-- Конфигурация приложения, приходит из xcconfig -->
 	<key>CWAPIBaseURL</key>
 	<string>$(API_BASE_URL)</string>
 	<key>CWGuestEmail</key>
 	<string>$(GUEST_EMAIL)</string>
 	<key>CWGuestPassword</key>
 	<string>$(GUEST_PASSWORD)</string>
-
-	<!-- Фоновое воспроизведение: без этого звук глохнет при блокировке экрана -->
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>audio</string>
-	</array>
-
-	<!-- Бекенд в домашней сети работает по http, поэтому нужно послабление ATS.
-	     Оно распространяется только на локальную сеть — App Review это принимает. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>LSRequiresIPhoneOS</key>
+	<true/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>
@@ -46,16 +37,19 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>CloudWave подключается к вашему серверу в домашней сети, чтобы воспроизводить музыку.</string>
-
-	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string>LaunchBackground</string>
-	</dict>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
 		<false/>
+	</dict>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>LaunchBackground</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
@@ -63,7 +57,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
-	<key>ITSAppUsesNonExemptEncryption</key>
-	<false/>
 </dict>
 </plist>

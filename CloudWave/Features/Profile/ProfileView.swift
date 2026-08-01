@@ -53,15 +53,15 @@ struct ProfileView: View {
             .navigationTitle(String(localized: "Профиль"))
             .sheet(isPresented: $isEditingProfile) { EditProfileSheet() }
             .sheet(isPresented: $isChangingPassword) { ChangePasswordSheet() }
-            .confirmationDialog(
-                String(localized: "Выйти из аккаунта?"),
-                isPresented: $isConfirmingSignOut,
-                titleVisibility: .visible
-            ) {
+            // Именно alert, а не confirmationDialog: внутри Form последний
+            // показывался поповером у верхнего края и терял кнопку отмены.
+            .alert(String(localized: "Выйти из аккаунта?"), isPresented: $isConfirmingSignOut) {
+                Button(String(localized: "Отмена"), role: .cancel) {}
                 Button(String(localized: "Выйти"), role: .destructive) {
                     Task { await session.signOut() }
                 }
-                Button(String(localized: "Отмена"), role: .cancel) {}
+            } message: {
+                Text("Плейлисты и лайки останутся на сервере.")
             }
             .task { await refreshCacheSize() }
             .onChange(of: photoItem) { _, item in

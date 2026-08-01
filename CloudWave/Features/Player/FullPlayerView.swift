@@ -1,4 +1,5 @@
 import AVKit
+import MediaPlayer
 import SwiftUI
 
 /// Полноэкранный плеер: фон из цветов обложки, пружинная обложка, стеклянный
@@ -20,16 +21,17 @@ struct FullPlayerView: View {
         ZStack {
             PlayerBackdrop(palette: palette)
 
-            VStack(spacing: Spacing.xxl) {
+            VStack(spacing: Spacing.xl) {
                 grabber
                 artwork
                 titles
                 scrubber
                 transport
+                volume
                 bottomRow
             }
             .padding(.horizontal, Spacing.xxl)
-            .padding(.bottom, Spacing.xxl)
+            .padding(.bottom, Spacing.xl)
         }
         .preferredColorScheme(.dark)
         .task(id: track?.id) {
@@ -170,6 +172,25 @@ struct FullPlayerView: View {
         .accessibilityLabel(label)
     }
 
+    /// Громкость системная — тот же ползунок, что в Apple Music: он уводит
+    /// звук вместе с маршрутом AirPlay и реагирует на кнопки на корпусе.
+    private var volume: some View {
+        HStack(spacing: Spacing.m) {
+            Image(systemName: "speaker.fill")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.5))
+
+            SystemVolumeSlider()
+                .frame(height: 28)
+
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.5))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(String(localized: "Громкость"))
+    }
+
     private var bottomRow: some View {
         HStack(spacing: Spacing.xxl) {
             Button {
@@ -268,6 +289,36 @@ private struct PlayerBackdrop: View {
             colors: palette.meshColors
         )
     }
+}
+
+/// Системный ползунок громкости.
+///
+/// Именно `MPVolumeView`, а не свой слайдер: только он управляет громкостью
+/// текущего маршрута (включая AirPlay-приёмник) и подсвечивается при нажатии
+/// кнопок громкости на корпусе. Программно менять системную громкость Apple
+/// не разрешает.
+private struct SystemVolumeSlider: UIViewRepresentable {
+
+    func makeUIView(context: Context) -> MPVolumeView {
+        // Кнопка маршрута внутри MPVolumeView не нужна — своя есть в нижнем ряду.
+        // Отдельно её выключать нечем: с iOS 13 это делает AVRoutePickerView,
+        // а сам MPVolumeView с тех пор рисует только ползунок.
+        let view = MPVolumeView(frame: .zero)
+        view.tintColor = .white
+        view.setVolumeThumbImage(Self.thumbImage, for: .normal)
+        return view
+    }
+
+    func updateUIView(_ uiView: MPVolumeView, context: Context) {}
+
+    /// Стандартный бегунок крупный и выбивается из оформления плеера.
+    private static let thumbImage: UIImage = {
+        let side: CGFloat = 12
+        return UIGraphicsImageRenderer(size: CGSize(width: side, height: side)).image { context in
+            UIColor.white.setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+    }()
 }
 
 /// Системная кнопка AirPlay — своей замены у SwiftUI пока нет.

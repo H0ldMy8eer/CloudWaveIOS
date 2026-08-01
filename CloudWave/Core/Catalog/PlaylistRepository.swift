@@ -30,6 +30,33 @@ actor PlaylistRepository {
         return summaries
     }
 
+    /// Список плейлистов вместе с треками.
+    ///
+    /// `GET /api/playlists` отдаёт только названия, поэтому обложку в списке
+    /// показать не из чего. Детали каждого плейлиста догружаются параллельно —
+    /// плейлистов у пользователя единицы, и это дешевле, чем заводить новый
+    /// эндпоинт на бекенде.
+    func playlistsWithArtwork() async throws -> [Playlist] {
+        let summaries = try await playlists()
+        guard !summaries.isEmpty else { return [] }
+
+        let detailed = await withTaskGroup(of: Playlist?.self) { group in
+            for summary in summaries {
+                group.addTask {
+                    try? await self.playlist(id: summary.id)
+                }
+            }
+            var loaded: [UUID: Playlist] = [:]
+            for await playlist in group {
+                if let playlist { loaded[playlist.id] = playlist }
+            }
+            return loaded
+        }
+
+        // Порядок завершения задач произвольный — восстанавливаем исходный.
+        return summaries.map { detailed[$0.id] ?? $0 }
+    }
+
     func playlist(id: UUID, forceRefresh: Bool = false) async throws -> Playlist {
         if !forceRefresh, let cached = cache[id], cached.tracks != nil {
             return cached

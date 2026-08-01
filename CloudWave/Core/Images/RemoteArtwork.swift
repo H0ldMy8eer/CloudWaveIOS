@@ -28,6 +28,10 @@ struct RemoteArtwork: View {
                         .transition(.opacity)
                 }
             }
+            // Жёсткая рамка со срезом: у неквадратной обложки scaledToFill
+            // растягивает картинку за пределы ячейки, и она вылезает за скругление.
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
             .animation(Motion.gentle, value: image == nil)
             .task(id: url) {
                 await load(side: side)
@@ -72,6 +76,28 @@ struct PlaceholderArtwork: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+}
+
+/// Обложка плейлиста: мозаика из треков, а пока они не загрузились —
+/// иконка, которую пользователь выбрал при создании.
+struct PlaylistArtwork: View {
+
+    let playlist: Playlist
+
+    var body: some View {
+        Group {
+            if let tracks = playlist.tracks, !tracks.isEmpty {
+                ArtworkMosaic(tracks: tracks, cornerRadius: Radius.artworkSmall)
+            } else {
+                Image(systemName: playlist.symbolName)
+                    .font(.title3)
+                    .foregroundStyle(.tint)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.cwSecondaryBackground, in: .rect(cornerRadius: Radius.artworkSmall))
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 

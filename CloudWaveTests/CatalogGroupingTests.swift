@@ -118,7 +118,10 @@ struct CatalogGroupingTests {
     func timeFormatting() {
         #expect(TimeFormatter.clock(seconds: 214) == "3:34")
         #expect(TimeFormatter.clock(seconds: 3671) == "1:01:11")
-        #expect(TimeFormatter.clock(seconds: nil) == "—:—")
+        // Нет длительности — пусто, а не прочерк: это пробел в данных,
+        // а не ошибка приложения.
+        #expect(TimeFormatter.clock(seconds: nil) == "")
+        #expect(TimeFormatter.clock(seconds: 0) == "")
         #expect(TimeFormatter.remaining(elapsed: 14, duration: 214) == "-3:20")
     }
 }

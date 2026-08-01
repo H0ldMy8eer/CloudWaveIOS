@@ -88,32 +88,13 @@ struct MiniPlayerView: View {
                     if value.translation.height < -20 { onTap() }
                 }
         )
-        .overlay(alignment: .bottom) {
-            progressLine
-        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(String(localized: "Сейчас играет: \(track.title), \(track.artist)"))
         .accessibilityHint(String(localized: "Дважды коснитесь, чтобы открыть плеер"))
     }
 
-    /// Тонкая полоса прогресса по нижней кромке капсулы. Утоплена внутрь, иначе
-    /// на краю стекла читается как артефакт отрисовки.
-    private var progressLine: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(.primary.opacity(0.12))
-                Capsule()
-                    .fill(.tint)
-                    .frame(width: proxy.size.width * player.progress)
-                    .animation(.linear(duration: 0.5), value: player.progress)
-            }
-        }
-        .frame(height: 2)
-        .padding(.horizontal, Spacing.l)
-        .padding(.bottom, Spacing.s)
-        .allowsHitTesting(false)
-    }
+    // Полосы прогресса в аксессуаре намеренно нет: на скруглении стекла она
+    // читалась как артефакт отрисовки, а прогресс и так виден в самом плеере.
 
     private var idlePlaceholder: some View {
         HStack(spacing: Spacing.m) {
