@@ -2,8 +2,14 @@
 #include? "Secrets.xcconfig"
 
 // Бекенд на этом маке в локальной сети. Симулятор ходит на localhost
-// (см. AppConfig.baseURL), устройство — на LAN-адрес ниже.
-API_HOST = 192.168.0.180:8080
+// (см. AppConfig.baseURL), устройство — по адресу ниже.
+//
+// Здесь именно Bonjour-имя, а не IP: роутер выдаёт маку новый адрес, и
+// прошитый IP однажды просто перестаёт отвечать. Имя берётся из
+// `scutil --get LocalHostName` и остаётся прежним.
+// Если mDNS в сети не работает, можно временно вписать IP из
+// `ipconfig getifaddr en0`.
+API_HOST = MacBook-Air-Oleg.local:8080
 API_BASE_URL = http$(URL_SEP)$(API_HOST)
 
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
