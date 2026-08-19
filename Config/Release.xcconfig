@@ -1,9 +1,9 @@
 #include "Base.xcconfig"
 #include? "Secrets.xcconfig"
 
-// Прод-сервер. Заменить на реальный домен после деплоя (см. CloudWave/docs/DEPLOY.md).
+// Прод-API на Vercel (проект cloudwave-api, scope h0ld-my8eer).
 // Обязательно HTTPS: без него App Transport Security заблокирует запросы.
-API_HOST = cloudwave.example.com
+API_HOST = cloudwave-api-h0ld-my8eer.vercel.app
 API_BASE_URL = https$(URL_SEP)$(API_HOST)
 
 SWIFT_OPTIMIZATION_LEVEL = -O

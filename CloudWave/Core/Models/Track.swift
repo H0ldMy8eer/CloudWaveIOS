@@ -44,10 +44,6 @@ struct Track: Identifiable, Hashable, Sendable {
         return AppConfig.baseURL.appending(path: "api/covers/\(id.uuidString.lowercased())")
     }
 
-    var streamURL: URL {
-        AppConfig.baseURL.appending(path: "api/stream/\(id.uuidString.lowercased())")
-    }
-
     var formattedDuration: String {
         TimeFormatter.clock(seconds: durationSeconds)
     }

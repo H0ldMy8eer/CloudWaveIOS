@@ -4,10 +4,11 @@ import OSLog
 
 /// Ядро воспроизведения: один `AVPlayer` и собственная очередь.
 ///
-/// Стрим требует авторизации (`/api/stream/**` закрыт в SecurityConfig), поэтому
-/// заголовок `Authorization` уходит в `AVURLAsset` через `AVURLAssetHTTPHeaderFieldsKey`.
-/// Байтовые диапазоны при этом сохраняются — бекенд отвечает 206 на Range-запросы,
-/// и перемотка работает.
+/// Стрим закрыт авторизацией, но заголовок в `AVURLAsset` больше не вшивается:
+/// бекенд отвечает редиректом на presigned-адрес S3, и `AVURLAsset` утащил бы
+/// `Authorization` следом, а S3 такой запрос отвергает. Адрес разворачивает
+/// `APIClient.streamSource(for:)`, плеер получает уже готовую ссылку.
+/// Range-запросы уходят прямо в S3, поэтому перемотка работает как раньше.
 @MainActor
 @Observable
 final class PlayerEngine {
@@ -35,7 +36,7 @@ final class PlayerEngine {
     // MARK: - Внутреннее
 
     @ObservationIgnored private let player = AVPlayer()
-    @ObservationIgnored private let tokens: TokenProvider
+    @ObservationIgnored private let api: APIClient
     @ObservationIgnored private let session = AudioSessionManager()
     @ObservationIgnored private let nowPlaying = NowPlayingCenter()
     @ObservationIgnored private let logger = Logger(subsystem: "com.cloudwave.ios", category: "player")
@@ -45,8 +46,6 @@ final class PlayerEngine {
     @ObservationIgnored private var statusObservation: NSKeyValueObservation?
     @ObservationIgnored private var bufferObservation: NSKeyValueObservation?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
-    /// Трек, подготовленный заранее, чтобы переключение было мгновенным.
-    @ObservationIgnored private var preloadedItem: (trackID: UUID, item: AVPlayerItem)?
     /// Воспроизведение было прервано звонком и должно продолжиться само.
     @ObservationIgnored private var shouldResumeAfterInterruption = false
     /// Защита от бесконечного цикла пересоздания упавшего элемента.
@@ -55,8 +54,8 @@ final class PlayerEngine {
     /// Колбэк для синхронизации лайка с каталогом.
     var onLikeToggled: ((UUID, Bool) async -> Void)?
 
-    init(tokens: TokenProvider) {
-        self.tokens = tokens
+    init(api: APIClient) {
+        self.api = api
         player.automaticallyWaitsToMinimizeStalling = true
         // CloudWave — аудио-приложение. Пока внешнее воспроизведение разрешено,
         // AVPlayer отдаёт поток по видео-каналу AirPlay, и приёмник (тот же
@@ -189,20 +188,11 @@ final class PlayerEngine {
         loadTask?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
-        // Заготовка следующего трека несёт в себе токен, с которым была создана.
-        // После выхода из аккаунта он больше не действует, и переиспользование
-        // такого элемента приводит к 401 и тишине вместо музыки.
-        preloadedItem = nil
         isPlaying = false
         elapsed = 0
         duration = 0
         nowPlaying.clear()
         session.deactivate()
-    }
-
-    /// Сбрасывает заготовки при смене токена — их заголовок авторизации протух.
-    func discardPreloadedItems() {
-        preloadedItem = nil
     }
 
     /// Обновляет лайк текущего трека и синхронизирует его с каталогом.
@@ -239,17 +229,11 @@ final class PlayerEngine {
         loadTask = Task { [weak self] in
             guard let self else { return }
 
-            let item: AVPlayerItem
-            if let preloaded = self.preloadedItem, preloaded.trackID == track.id {
-                item = preloaded.item
-                self.preloadedItem = nil
-            } else {
-                guard let made = await self.makeItem(for: track) else {
-                    self.isBuffering = false
-                    self.failureMessage = String(localized: "Не удалось начать воспроизведение.")
-                    return
-                }
-                item = made
+            guard let item = await self.makeItem(for: track) else {
+                guard !Task.isCancelled else { return }
+                self.isBuffering = false
+                self.failureMessage = String(localized: "Не удалось начать воспроизведение.")
+                return
             }
             guard !Task.isCancelled else { return }
 
@@ -260,16 +244,15 @@ final class PlayerEngine {
                 self.isPlaying = true
             }
             self.publishNowPlaying()
-            await self.preloadNextTrack()
         }
     }
 
     /// Элемент не загрузился.
     ///
-    /// Чаще всего это протухший токен: заголовок авторизации вшивается в
-    /// `AVURLAsset` при создании и не обновляется сам. Поэтому один раз молча
-    /// пересобираем элемент — к этому моменту `APIClient` обычно уже успел
-    /// перевыпустить токен, — и только если не помогло, показываем ошибку.
+    /// Чаще всего это протухшая подпись S3: ссылка выдаётся на несколько часов,
+    /// и трек, оставленный на паузе, к моменту продолжения может её пережить.
+    /// Поэтому один раз молча запрашиваем новую и пересобираем элемент — и
+    /// только если не помогло, показываем ошибку.
     private func handleItemFailure(_ error: Error?) {
         guard !didRetryCurrentTrack, queue.current != nil else {
             isBuffering = false
@@ -280,12 +263,9 @@ final class PlayerEngine {
         }
 
         didRetryCurrentTrack = true
-        preloadedItem = nil
 
         Task { [weak self] in
             guard let self else { return }
-            // Если токен протух, подталкиваем тихий релогин.
-            _ = await self.tokens.refreshToken(after: await self.tokens.currentToken)
             guard let track = self.queue.current,
                   let item = await self.makeItem(for: track)
             else {
@@ -303,31 +283,26 @@ final class PlayerEngine {
         }
     }
 
+    /// Заготовки следующего трека здесь намеренно нет: запрос за адресом
+    /// стрима бекенд считает прослушиванием и пишет в историю, так что
+    /// подготовка «на будущее» засоряла бы раздел «Недавно слушали».
     private func makeItem(for track: Track) async -> AVPlayerItem? {
-        guard let token = await tokens.currentToken else {
-            logger.error("Нет токена — стрим требует авторизации")
+        let source: StreamSource
+        do {
+            source = try await api.streamSource(for: track.id)
+        } catch {
+            logger.error("Не удалось получить адрес стрима: \(error.localizedDescription, privacy: .public)")
             return nil
         }
+
         let asset = AVURLAsset(
-            url: track.streamURL,
-            options: ["AVURLAssetHTTPHeaderFieldsKey": ["Authorization": "Bearer \(token)"]]
+            url: source.url,
+            options: source.headers.isEmpty ? nil : ["AVURLAssetHTTPHeaderFieldsKey": source.headers]
         )
         let item = AVPlayerItem(asset: asset)
-        // Небольшой запас буфера сглаживает скачки домашней сети.
+        // Небольшой запас буфера сглаживает скачки сети.
         item.preferredForwardBufferDuration = 10
         return item
-    }
-
-    /// Готовит следующий трек заранее — переключение получается без паузы.
-    private func preloadNextTrack() async {
-        let upcoming = queue.upNext.first ?? (queue.repeatMode == .all ? queue.items.first : nil)
-        guard let upcoming, upcoming.id != queue.current?.id else {
-            preloadedItem = nil
-            return
-        }
-        guard preloadedItem?.trackID != upcoming.id else { return }
-        guard let item = await makeItem(for: upcoming) else { return }
-        preloadedItem = (upcoming.id, item)
     }
 
     private func attach(_ item: AVPlayerItem) {

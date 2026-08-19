@@ -24,7 +24,7 @@ final class AppEnvironment {
         self.catalog = catalog
         self.session = SessionStore(api: api, tokens: tokens)
         self.playlists = PlaylistRepository(api: api, catalog: catalog)
-        self.player = PlayerEngine(tokens: tokens)
+        self.player = PlayerEngine(api: api)
 
         // Лайк из плеера должен доезжать до каталога, иначе списки разойдутся.
         self.player.onLikeToggled = { [catalog] trackID, isLiked in
